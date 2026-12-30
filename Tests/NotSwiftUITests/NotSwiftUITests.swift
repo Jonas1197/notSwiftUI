@@ -277,3 +277,124 @@ import XCTest
         XCTAssertEqual(circle.layer.cornerRadius, 15)
     }
 }
+
+
+//MARK: - Types
+@MainActor final class TypeTests: XCTestCase {
+    
+    // The annotations are the test: each chain must compile to the concrete type.
+    func testChainsKeepTheConcreteType() {
+        let label: UILabel = UILabel()
+            .setText("a").coloredText(.red).fonted(.systemFont(ofSize: 9)).setNumberOfLines(3)
+            .shadowed(with: .black, offset: .zero, radius: 1, 1).rounded(2).shake()
+            .actionWithSpringAnimation { }
+        XCTAssertEqual(label.text, "a")
+        XCTAssertEqual(label.numberOfLines, 3)
+        XCTAssertEqual(label.layer.shadowOpacity, 1)
+        
+        let button: UIButton = UIButton().setText("b").titleColor(.green).setInsets(
+            forContentPadding: UIEdgeInsets(top: 1, left: 2, bottom: 3, right: 4), imageTitlePadding: 5
+        )
+        XCTAssertEqual(button.titleColor(for: .normal), .green)
+        XCTAssertEqual(button.contentEdgeInsets, UIEdgeInsets(top: 1, left: 2, bottom: 3, right: 9))
+        
+        let field: UITextField = UITextField().setPlaceholder("p").setKeyboardType(.URL).setSecureTextEntry().rounded(1)
+        XCTAssertEqual(field.getPlaceholder(), "p")
+    }
+    
+    /// Runs the same modifiers on the concrete type and on a plain UIView reference.
+    func testTypedAndUntypedModifiersDoTheSame() {
+        func check<View: TextDisplaying>(_ typed: View, _ other: View) {
+            typed.setText("x").coloredText(.red).setTextAlignment(.right).fonted(ofType: .system, size: 30, weight: .bold)
+            let untyped: UIView = other
+            untyped.setText("x").coloredText(.red).setTextAlignment(.right).fonted(ofType: .system, size: 30, weight: .bold)
+            
+            for view in [typed, other] {
+                XCTAssertEqual(view.getText(), "x")
+                XCTAssertEqual((view as UIView).getText(), "x")
+                XCTAssertEqual(view.displayedColor, .red)
+                XCTAssertEqual(view.textAlignment, .right)
+                XCTAssertEqual(view.displayedFont, .systemFont(ofSize: 30, weight: .bold))
+            }
+            
+            typed.setSystemFont(with: 12)
+            untyped.setSystemFont(with: 12)
+            XCTAssertEqual(typed.displayedFont, .systemFont(ofSize: 12))
+            XCTAssertEqual(other.displayedFont, .systemFont(ofSize: 12))
+        }
+        
+        check(UILabel(), UILabel())
+        check(UIButton(), UIButton())
+        check(UITextField(), UITextField())
+        check(UITextView(), UITextView())
+    }
+    
+    func testFittingModifiers() {
+        let button = UIButton().setLinebreakMode(.byTruncatingHead).adjustedFontSizeToFitWidth()
+        XCTAssertEqual(button.titleLabel?.lineBreakMode, .byTruncatingHead)
+        XCTAssertEqual(button.titleLabel?.adjustsFontSizeToFitWidth, true)
+        
+        let label = UILabel()
+        (label as UIView).setLinebreakMode(.byClipping).adjustedFontSizeToFitWidth().setNumberOfLines(4)
+        XCTAssertEqual(label.lineBreakMode, .byClipping)
+        XCTAssertTrue(label.adjustsFontSizeToFitWidth)
+        XCTAssertEqual(label.numberOfLines, 4)
+        
+        XCTAssertTrue(UITextView().adjustedFontSizeToFitWidth().adjustsFontForContentSizeCategory)
+    }
+    
+    func testEditingModifiers() {
+        let field = UITextField().setKeyboardType(.URL).correctsEnteredText(false).autoCapitilized(.words)
+        let textView = UITextView()
+        (textView as UIView).setKeyboardType(.URL).correctsEnteredText(false).autoCapitilized(.words)
+        XCTAssertEqual(field.keyboardType, .URL)
+        XCTAssertEqual(field.autocorrectionType, .no)
+        XCTAssertEqual(field.autocapitalizationType, .words)
+        XCTAssertEqual(textView.keyboardType, .URL)
+        XCTAssertEqual(textView.autocorrectionType, .no)
+        XCTAssertEqual(textView.autocapitalizationType, .words)
+    }
+    
+    func testImageModifiers() {
+        let image = UIImage(systemName: "star")
+        XCTAssertEqual(UIImageView().setImage(image: image).image, image)
+        XCTAssertEqual(UIButton().setImage(image: image).image(for: .normal), image)
+        
+        let imageView = UIImageView()
+        for view in [imageView, UIButton()] as [UIView] {
+            view.setSymbol(symbolName: "star", pointSize: 9, contentMode: .center, weight: .bold, scale: .large, tintColor: .red)
+            XCTAssertEqual(view.tintColor, .red)
+            XCTAssertEqual(view.contentMode, .center)
+        }
+        XCTAssertNotNil(imageView.image)
+    }
+    
+    func testUntypedSingleViewModifiers() {
+        let field = UITextField()
+        (field as UIView).setPlaceholder("p").setSecureTextEntry()
+        XCTAssertEqual((field as UIView).getPlaceholder(), "p")
+        XCTAssertTrue(field.isSecureTextEntry)
+        (field as UIView).attributedPlaceholder("q", attributes: nil)
+        XCTAssertEqual(field.attributedPlaceholder?.string, "q")
+        
+        let button = UIButton()
+        (button as UIView).titleColor(.green).setInsets(forContentPadding: .zero, imageTitlePadding: 5)
+        XCTAssertEqual(button.titleColor(for: .normal), .green)
+        XCTAssertEqual(button.titleEdgeInsets.left, 5)
+    }
+    
+    func testUnsupportedModifiersDoNothing() {
+        let view = UIView().setText("a").setPlaceholder("b").titleColor(.red).setImage(image: nil).setNumberOfLines(2)
+        XCTAssertNil(view.getText())
+        XCTAssertNil(view.getPlaceholder())
+    }
+    
+    func testCustomViewCanAdoptTheModifiers() {
+        final class Badge: UIView, TextFitting {
+            let label = UILabel()
+            var fittingLabel: UILabel? { label }
+        }
+        let badge: Badge = Badge().setLinebreakMode(.byClipping)
+        XCTAssertEqual(badge.label.lineBreakMode, .byClipping)
+    }
+}

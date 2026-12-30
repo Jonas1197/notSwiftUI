@@ -13,7 +13,7 @@ extension UIView {
         springDuration duration: TimeInterval = 0.15,
         scaleValue scale: CGFloat = 0.94,
         _ action: @escaping () -> Void
-    ) -> UIView {
+    ) -> Self {
         
         UIView.animate(
             withDuration: duration,
@@ -40,7 +40,7 @@ extension UIView {
         return self
     }
     
-    @discardableResult public func shake() -> UIView {
+    @discardableResult public func shake() -> Self {
         let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")
         animation.timingFunction = CAMediaTimingFunction(name: CAMediaTimingFunctionName.linear)
         animation.duration = 0.6
