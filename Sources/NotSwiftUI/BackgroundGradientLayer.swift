@@ -13,10 +13,10 @@ final class BackgroundGradientLayer: CAGradientLayer {
     func fill(_ host: CALayer) {
         host.insertSublayer(self, at: 0)
         
-        boundsObservation = host.observe(\.bounds, options: .initial) { [weak self] host, _ in
+        boundsObservation = host.observe(\.bounds, options: .initial) { host, _ in
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            self?.frame = host.bounds
+            host.sublayers?.first { $0 is BackgroundGradientLayer }?.frame = host.bounds
             CATransaction.commit()
         }
     }

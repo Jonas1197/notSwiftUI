@@ -190,7 +190,7 @@ public enum Object {
     /**
      The create method required to be invoked after choosing an object to declare. This method will create the elemnt of the specified object and will return it as a UIView.
      */
-    public func create() -> UIView {
+    @MainActor public func create() -> UIView {
         switch self {
             
             

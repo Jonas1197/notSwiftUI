@@ -8,7 +8,7 @@
 import UIKit
 import Combine
 
-public protocol Subscribable: AnyObject {
+@preconcurrency @MainActor public protocol Subscribable: AnyObject {
     var cancellables: [AnyCancellable] { get set }
     
     func subscribe<P: Publisher>(

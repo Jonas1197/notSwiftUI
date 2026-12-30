@@ -8,7 +8,8 @@
 import Foundation
 import UIKit
 
-private var actionKey: Void?
+/// Only its address is used, as the key of the associated object.
+nonisolated(unsafe) private var actionKey: Void?
 
 /// Marks the recognizer installed by `addAction(_:)`, to tell it apart from the app's own.
 private final class ActionTapGestureRecognizer: UITapGestureRecognizer { }

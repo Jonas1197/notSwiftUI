@@ -11,7 +11,7 @@ public typealias VoidHandler = () -> Void
 public typealias AnimationComplition = () -> Void
 public typealias FinishedAnimationComplition = (Bool) -> Void
 
-public protocol Objectified:
+@MainActor public protocol Objectified:
     UIResponder,
     NSCoding,
     UIAppearance,

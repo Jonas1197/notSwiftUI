@@ -1,7 +1,7 @@
 import XCTest
 @testable import NotSwiftUI
 
-private func makeParent() -> UIView {
+@MainActor private func makeParent() -> UIView {
     UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
 }
 

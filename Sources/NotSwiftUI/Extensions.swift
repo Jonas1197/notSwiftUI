@@ -851,7 +851,7 @@ extension UIView {
  }
 
 
-extension Array where Element == UIView {
+@MainActor extension Array where Element == UIView {
     @discardableResult public func vstacked(
         spacing: CGFloat = 0,
         alignment: UIStackView.Alignment,
@@ -891,7 +891,7 @@ extension Array where Element == UIView {
 }
 
 
-extension Array where Element == NSLayoutConstraint? {
+@MainActor extension Array where Element == NSLayoutConstraint? {
     @discardableResult public func activate() -> [NSLayoutConstraint?] {
         forEach { $0?.isActive = true }
         return self

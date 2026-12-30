@@ -8,6 +8,6 @@
 import Foundation
 import UIKit
 
-protocol TextColorable {
+@MainActor protocol TextColorable {
     func setColor(_ color: UIColor)
 }
