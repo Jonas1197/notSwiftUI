@@ -374,12 +374,12 @@ extension UIView {
  }
 
 
-@MainActor extension Array where Element == UIView {
+@MainActor extension Array where Element: UIView {
     @discardableResult public func vstacked(
         spacing: CGFloat = 0,
         alignment: UIStackView.Alignment,
         distribution: UIStackView.Distribution
-    ) -> UIView {
+    ) -> UIStackView {
         return Object.vstack(
             arrangedSubviews: self,
             spacing: spacing,
@@ -392,7 +392,7 @@ extension UIView {
         spacing: CGFloat = 0,
         alignment: UIStackView.Alignment,
         distribution: UIStackView.Distribution
-    ) -> UIView {
+    ) -> UIStackView {
         return Object.hstack(
             arrangedSubviews: self,
             spacing: spacing,
@@ -403,7 +403,7 @@ extension UIView {
     
     @discardableResult public func placed(
         in parentView: UIView
-    ) -> [UIView] {
+    ) -> [Element] {
         for subview in self {
             subview.translatesAutoresizingMaskIntoConstraints = false
             parentView.addSubview(subview)

@@ -20,6 +20,7 @@ import XCTest
         XCTAssertEqual(attributes?[.underlineStyle] as? Int, NSUnderlineStyle.single.rawValue)
     }
     
+    @available(*, deprecated) // Covers deprecated API
     func testUnderlinedWithoutTintWorksForEveryView() {
         XCTAssertEqual(UITextField().underlined(text: "a").getText(), "a")
         XCTAssertEqual(UITextView().underlined(text: "b").getText(), "b")
@@ -52,6 +53,7 @@ import XCTest
         XCTAssertEqual(label.font.pointSize, 21)
     }
     
+    @available(*, deprecated) // Covers deprecated API
     func testSetAndGetText() {
         XCTAssertEqual(UILabel().setText("a").getText(), "a")
         XCTAssertEqual(UITextField().setText("b").getText(), "b")
@@ -151,9 +153,9 @@ import XCTest
         XCTAssertTrue(view.constraints.isEmpty)
     }
     
-    func testStacking() throws {
+    func testStacking() {
         let views = [UIView(), UIView()]
-        let stack = try XCTUnwrap(views.vstacked(spacing: 4, alignment: .fill, distribution: .fill) as? UIStackView)
+        let stack: UIStackView = views.vstacked(spacing: 4, alignment: .fill, distribution: .fill)
         XCTAssertEqual(stack.axis, .vertical)
         XCTAssertEqual(stack.spacing, 4)
         XCTAssertEqual(stack.arrangedSubviews, views)
@@ -262,11 +264,48 @@ import XCTest
 //MARK: - Object
 @MainActor final class ObjectTests: XCTestCase {
     
-    func testCreateReturnsTheExpectedClasses() {
-        XCTAssertTrue(Object.label(text: "", textAlignment: .left, textColor: .red).create() is UILabel)
-        XCTAssertTrue(Object.textfield(keyboardType: .default).create() is UITextField)
-        XCTAssertTrue(Object.button(backgroundColor: .red, tintColor: .red).create() is UIButton)
-        XCTAssertTrue(Object.imageViewWithImage(image: nil, contentMode: .center).create() is UIImageView)
+    // The annotations are the test: create() must return the concrete type.
+    func testCreateKeepsTheConcreteType() {
+        let label: UILabel = Object.label(text: "a", textAlignment: .right, textColor: .red).create()
+        let field: UITextField = Object.textfield(text: "b", placeholder: "c", keyboardType: .URL, isSecureTextEntry: true).create()
+        let button: UIButton = Object.button(text: "d", backgroundColor: .red, tintColor: .blue).create()
+        let symbolButton: UIButton = Object.buttonWithSymbol(symbolName: "star", pointSize: 9, weight: .bold, scale: .large).create()
+        let imageButton: UIButton = Object.buttonWithImage(image: UIImage(systemName: "star"), backgroundColor: .red, tintColor: .blue).create()
+        let image: UIImageView = Object.imageViewWithImage(image: nil, contentMode: .center).create()
+        let symbol: UIImageView = Object.imageViewWithSFSymbol(symbolName: "star", pointSize: 9, contentMode: .center, weight: .bold, scale: .large, tintColor: .red).create()
+        let toggle: UISwitch = Object.switchElement(target: self, action: #selector(toggled)).create()
+        let stack: UIStackView = Object.hstack(arrangedSubviews: [label, field], spacing: 3, alignment: .center, distribution: .fill).create()
+        
+        XCTAssertEqual(label.text, "a")
+        XCTAssertEqual(label.textAlignment, .right)
+        XCTAssertEqual(field.text, "b")
+        XCTAssertEqual(field.placeholder, "c")
+        XCTAssertEqual(field.keyboardType, .URL)
+        XCTAssertTrue(field.isSecureTextEntry)
+        XCTAssertEqual(button.title(for: .normal), "d")
+        XCTAssertEqual(button.titleColor(for: .normal), .white)
+        XCTAssertNotNil(symbolButton.image(for: .normal))
+        XCTAssertNotNil(imageButton.image(for: .normal))
+        XCTAssertEqual(image.contentMode, .center)
+        XCTAssertNotNil(symbol.image)
+        XCTAssertEqual(toggle.actions(forTarget: self, forControlEvent: .valueChanged)?.count, 1)
+        XCTAssertEqual(stack.arrangedSubviews, [label, field])
+        XCTAssertEqual(stack.axis, .horizontal)
+        for view in [label, field, button, symbolButton, imageButton, image, symbol, toggle, stack] {
+            XCTAssertFalse(view.translatesAutoresizingMaskIntoConstraints)
+        }
+    }
+    
+    @objc private func toggled() { }
+    
+    func testEveryCreateMakesANewView() {
+        let object = Object.view(backgroundColor: .red)
+        XCTAssertFalse(object.create() === object.create())
+    }
+    
+    func testCustomObject() {
+        let slider: UISlider = Object { UISlider() }.create()
+        XCTAssertFalse(slider.translatesAutoresizingMaskIntoConstraints)
     }
     
     func testCircleHasSizeAndRadius() {
@@ -283,6 +322,7 @@ import XCTest
 @MainActor final class TypeTests: XCTestCase {
     
     // The annotations are the test: each chain must compile to the concrete type.
+    @available(*, deprecated) // Covers deprecated API
     func testChainsKeepTheConcreteType() {
         let label: UILabel = UILabel()
             .setText("a").coloredText(.red).fonted(.systemFont(ofSize: 9)).setNumberOfLines(3)
@@ -303,6 +343,7 @@ import XCTest
     }
     
     /// Runs the same modifiers on the concrete type and on a plain UIView reference.
+    @available(*, deprecated) // Covers deprecated API
     func testTypedAndUntypedModifiersDoTheSame() {
         func check<View: TextDisplaying>(_ typed: View, _ other: View) {
             typed.setText("x").coloredText(.red).setTextAlignment(.right).fonted(ofType: .system, size: 30, weight: .bold)
@@ -329,6 +370,7 @@ import XCTest
         check(UITextView(), UITextView())
     }
     
+    @available(*, deprecated) // Covers deprecated API
     func testFittingModifiers() {
         let button = UIButton().setLinebreakMode(.byTruncatingHead).adjustedFontSizeToFitWidth()
         XCTAssertEqual(button.titleLabel?.lineBreakMode, .byTruncatingHead)
@@ -343,6 +385,7 @@ import XCTest
         XCTAssertTrue(UITextView().adjustedFontSizeToFitWidth().adjustsFontForContentSizeCategory)
     }
     
+    @available(*, deprecated) // Covers deprecated API
     func testEditingModifiers() {
         let field = UITextField().setKeyboardType(.URL).correctsEnteredText(false).autoCapitilized(.words)
         let textView = UITextView()
@@ -355,6 +398,7 @@ import XCTest
         XCTAssertEqual(textView.autocapitalizationType, .words)
     }
     
+    @available(*, deprecated) // Covers deprecated API
     func testImageModifiers() {
         let image = UIImage(systemName: "star")
         XCTAssertEqual(UIImageView().setImage(image: image).image, image)
@@ -369,6 +413,7 @@ import XCTest
         XCTAssertNotNil(imageView.image)
     }
     
+    @available(*, deprecated) // Covers deprecated API
     func testUntypedSingleViewModifiers() {
         let field = UITextField()
         (field as UIView).setPlaceholder("p").setSecureTextEntry()
@@ -383,6 +428,7 @@ import XCTest
         XCTAssertEqual(button.titleEdgeInsets.left, 5)
     }
     
+    @available(*, deprecated) // Covers deprecated API
     func testUnsupportedModifiersDoNothing() {
         let view = UIView().setText("a").setPlaceholder("b").titleColor(.red).setImage(image: nil).setNumberOfLines(2)
         XCTAssertNil(view.getText())
@@ -396,5 +442,53 @@ import XCTest
         }
         let badge: Badge = Badge().setLinebreakMode(.byClipping)
         XCTAssertEqual(badge.label.lineBreakMode, .byClipping)
+    }
+}
+
+
+//MARK: - Stacks
+@MainActor final class StackTests: XCTestCase {
+    
+    func testVStackAndHStack() {
+        let label = UILabel(), button = UIButton()
+        let vertical: UIStackView = VStack(spacing: 8, alignment: .center, distribution: .equalSpacing) {
+            label
+            HStack { button }
+        }
+        XCTAssertEqual(vertical.axis, .vertical)
+        XCTAssertEqual(vertical.spacing, 8)
+        XCTAssertEqual(vertical.alignment, .center)
+        XCTAssertEqual(vertical.distribution, .equalSpacing)
+        XCTAssertFalse(vertical.translatesAutoresizingMaskIntoConstraints)
+        XCTAssertEqual(vertical.arrangedSubviews.first, label)
+        XCTAssertEqual((vertical.arrangedSubviews.last as? UIStackView)?.axis, .horizontal)
+        XCTAssertEqual((vertical.arrangedSubviews.last as? UIStackView)?.arrangedSubviews, [button])
+    }
+    
+    func testBuilderSupportsControlFlow() {
+        func tags(_ flag: Bool, _ optional: UIView?) -> [Int] {
+            VStack {
+                if flag { tagged(1) } else { tagged(2) }
+                if let optional { optional }
+                for tag in 10...12 { tagged(tag) }
+                [tagged(20), tagged(21)]
+                if flag { tagged(30) }
+            }.arrangedSubviews.map(\.tag)
+        }
+        XCTAssertEqual(tags(true, tagged(5)), [1, 5, 10, 11, 12, 20, 21, 30])
+        XCTAssertEqual(tags(false, nil), [2, 10, 11, 12, 20, 21])
+        XCTAssertTrue(VStack { }.arrangedSubviews.isEmpty)
+    }
+    
+    func testArraysOfOneTypeKeepIt() {
+        let labels = [UILabel(), UILabel()]
+        let placed: [UILabel] = labels.placed(in: UIView())
+        XCTAssertEqual(placed.hstacked(alignment: .fill, distribution: .fill).arrangedSubviews, labels)
+    }
+    
+    private func tagged(_ tag: Int) -> UIView {
+        let view = UIView()
+        view.tag = tag
+        return view
     }
 }
