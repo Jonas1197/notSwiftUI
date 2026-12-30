@@ -456,7 +456,7 @@ extension UIView: Objectified {
         size: CGFloat,
         weight: UIFont.Weight = .regular
     ) -> Self {
-        var font = UIFont()
+        let font: UIFont
         
         switch type {
         case .system:
@@ -464,6 +464,9 @@ extension UIView: Objectified {
         case .custom(let name):
             if let customFont = UIFont(name: name, size: size) {
                 font = customFont
+            } else {
+                logger.error("Font '\(name, privacy: .public)' was not found, using the system font instead.")
+                font = .systemFont(ofSize: size, weight: weight)
             }
         }
         
@@ -575,18 +578,18 @@ extension UIView: Objectified {
     /**
      Adds an underlined text to a UILabel, UITextField, UIButton or a UITextView.
      - Parameter title: The underlined text to be displayed.
-     - Parameter tintColor: The color of the rendered underlined text.
+     - Parameter tintColor: The color of the rendered underlined text. If not specified, a UIButton uses its tint color and the other views keep their text color.
      */
     @discardableResult public func underlined(
         text: String,
         tintColor: UIColor? = nil
     ) -> Self {
         var attributes: [NSAttributedString.Key : Any] = [.underlineStyle  : NSUnderlineStyle.single.rawValue]
-        if let tintColor = tintColor {
-            attributes[.foregroundColor] = tintColor
-        } else {
-            attributes[.foregroundColor] = (self as! UIButton).tintColor
-        }
+        attributes[.foregroundColor] = tintColor
+            ?? (self as? UILabel)?.textColor
+            ?? (self as? UITextField)?.textColor
+            ?? (self as? UITextView)?.textColor
+            ?? self.tintColor
         
         let attributedText = NSAttributedString(string: text, attributes: attributes)
         
@@ -722,51 +725,58 @@ extension UIView {
     
     @discardableResult public func constrainted(_ constraints: [NotSwiftUIConstraint]) -> Self {
         
-        constraints.forEach { constraint in
-            var nsConstraint: NSLayoutConstraint!
-            
+        for constraint in constraints {
             if let layoutConstraint = constraint.layoutConstraint {
-                nsConstraint = layoutConstraint
+                layoutConstraint.isActive = true
+                
+            } else if let layoutConstraint = makeLayoutConstraint(from: constraint) {
+                translatesAutoresizingMaskIntoConstraints = false
+                layoutConstraint.isActive = true
                 
             } else {
-                switch constraint.anchor {
-                case .bottom:
-                    nsConstraint = bottomAnchor.constraint(equalTo: constraint.relativeAnchor as! NSLayoutAnchor<NSLayoutYAxisAnchor>, constant: constraint.constant)
-                case .top:
-                    nsConstraint = topAnchor.constraint(equalTo: constraint.relativeAnchor as! NSLayoutAnchor<NSLayoutYAxisAnchor>, constant: constraint.constant)
-                case .leading:
-                    nsConstraint = leadingAnchor.constraint(equalTo: constraint.relativeAnchor as! NSLayoutAnchor<NSLayoutXAxisAnchor>, constant: constraint.constant)
-                case .trailing:
-                    nsConstraint = trailingAnchor.constraint(equalTo: constraint.relativeAnchor as! NSLayoutAnchor<NSLayoutXAxisAnchor>, constant: constraint.constant)
-                case .centerX:
-                    nsConstraint = centerXAnchor.constraint(equalTo: constraint.relativeAnchor as! NSLayoutAnchor<NSLayoutXAxisAnchor>, constant: constraint.constant)
-                case .centerY:
-                    nsConstraint = centerYAnchor.constraint(equalTo: constraint.relativeAnchor as! NSLayoutAnchor<NSLayoutYAxisAnchor>, constant: constraint.constant)
-                case .width:
-                    if let widthRelativeAnchor = constraint.relativeAnchor as? NSLayoutAnchor<NSLayoutDimension> {
-                        nsConstraint = widthAnchor.constraint(equalTo: widthRelativeAnchor, constant: constraint.constant)
-                    } else {
-                        nsConstraint = widthAnchor.constraint(equalToConstant: constraint.constant)
-                    }
-                    
-                case .height:
-                    if let heightRelativeAnchor = constraint.relativeAnchor as? NSLayoutAnchor<NSLayoutDimension> {
-                        nsConstraint = heightAnchor.constraint(equalTo: heightRelativeAnchor, constant: constraint.constant)
-                    } else {
-                        nsConstraint = heightAnchor.constraint(equalToConstant: constraint.constant)
-                    }
-                    
-                default: break
-                }
+                let anchor = constraint.anchor.map { "\($0)" } ?? "none"
+                logger.error("Skipped a constraint: anchor '\(anchor, privacy: .public)' is missing or has no matching relativeAnchor.")
             }
-            
-            nsConstraint.isActive = true
         }
         
         return self
     }
     
+    /// Returns nil if the anchor is missing, or if the relative anchor is missing or belongs to another axis.
+    private func makeLayoutConstraint(from constraint: NotSwiftUIConstraint) -> NSLayoutConstraint? {
+        let constant = constraint.constant
+        let relativeAnchor = constraint.relativeAnchor
+        
+        func vertical(_ anchor: NSLayoutYAxisAnchor) -> NSLayoutConstraint? {
+            (relativeAnchor as? NSLayoutYAxisAnchor).map { anchor.constraint(equalTo: $0, constant: constant) }
+        }
+        
+        func horizontal(_ anchor: NSLayoutXAxisAnchor) -> NSLayoutConstraint? {
+            (relativeAnchor as? NSLayoutXAxisAnchor).map { anchor.constraint(equalTo: $0, constant: constant) }
+        }
+        
+        func dimension(_ anchor: NSLayoutDimension) -> NSLayoutConstraint? {
+            guard let relativeAnchor = relativeAnchor else {
+                return anchor.constraint(equalToConstant: constant)
+            }
+            return (relativeAnchor as? NSLayoutDimension).map { anchor.constraint(equalTo: $0, constant: constant) }
+        }
+        
+        switch constraint.anchor {
+        case .top:      return vertical(topAnchor)
+        case .bottom:   return vertical(bottomAnchor)
+        case .centerY:  return vertical(centerYAnchor)
+        case .leading:  return horizontal(leadingAnchor)
+        case .trailing: return horizontal(trailingAnchor)
+        case .centerX:  return horizontal(centerXAnchor)
+        case .width:    return dimension(widthAnchor)
+        case .height:   return dimension(heightAnchor)
+        case nil:       return nil
+        }
+    }
+    
     @discardableResult public func centered(in view: UIView) -> Self {
+        translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(self)
         NSLayoutConstraint.activate([
             self.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -782,6 +792,7 @@ extension UIView {
                      topPadding:      CGFloat = 0,
                      bottomPadding:   CGFloat = 0) -> Self {
         
+        translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(self)
         NSLayoutConstraint.activate([
             self.leadingAnchor.constraint(equalTo:  view.leadingAnchor,  constant: leadingPadding),
@@ -796,6 +807,7 @@ extension UIView {
     @discardableResult public func filled(in view: UIView,
                        bellow topView: UIView,
                        withPadding padding: CGFloat = 0) -> Self {
+        translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(self)
         NSLayoutConstraint.activate([
             self.leadingAnchor.constraint(equalTo:  view.leadingAnchor),
@@ -823,16 +835,16 @@ extension UIView {
     }
     
     /**
-     Apply a gradient starting from the top and moving all the way to the bottom.
+     Apply a gradient starting from the top and moving all the way to the bottom. The gradient resizes with the view, and calling this again replaces its colors.
      - Parameter topColor: The color which starts at the top.
      - Parameter bottomColor: The color which continues after the top color ahs been applied.
      */
     @discardableResult public func setGradientBackground(topColor tColor: UIColor, bottomColor bColor: UIColor) -> Self {
-        let gradientLayer       = CAGradientLayer()
+        let existingLayer       = layer.sublayers?.lazy.compactMap { $0 as? BackgroundGradientLayer }.first
+        let gradientLayer       = existingLayer ?? BackgroundGradientLayer()
         gradientLayer.colors    = [tColor.cgColor, bColor.cgColor]
         gradientLayer.locations = [0.0, 1.0]
-        gradientLayer.frame     = bounds
-        layer.insertSublayer(gradientLayer, at: 0)
+        gradientLayer.fill(layer)
         
         return self
     }
